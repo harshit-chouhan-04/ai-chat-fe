@@ -1,64 +1,162 @@
-import Image from "next/image";
+'use client';
+
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+
+type Provider = 'gemini' | 'claude';
+
+type Character = {
+  id: string;
+  name: string;
+  vibe: string;
+  backstory: string;
+  style: string;
+};
+
+type Message = {
+  role: 'user' | 'assistant';
+  content: string;
+};
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001';
 
 export default function Home() {
+  const [provider, setProvider] = useState<Provider>('gemini');
+  const [characters, setCharacters] = useState<Character[]>([]);
+  const [characterId, setCharacterId] = useState<string>('');
+  const [input, setInput] = useState('');
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const loadCharacters = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/characters`);
+        if (!response.ok) {
+          throw new Error('Failed to load characters.');
+        }
+        const data = (await response.json()) as Character[];
+        setCharacters(data);
+        setCharacterId(data[0]?.id ?? '');
+      } catch (loadError) {
+        setError(loadError instanceof Error ? loadError.message : 'Failed to load characters.');
+      }
+    };
+
+    void loadCharacters();
+  }, []);
+
+  const selectedCharacter = useMemo(
+    () => characters.find((item) => item.id === characterId),
+    [characters, characterId],
+  );
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const message = input.trim();
+    if (!message || !characterId || loading) {
+      return;
+    }
+
+    const nextMessages: Message[] = [...messages, { role: 'user', content: message }];
+    setMessages(nextMessages);
+    setInput('');
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          provider,
+          characterId,
+          message,
+          history: nextMessages.slice(0, -1),
+        }),
+      });
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message ?? 'Chat request failed.');
+      }
+
+      const data = (await response.json()) as { reply: string };
+      setMessages((current) => [...current, { role: 'assistant', content: data.reply }]);
+    } catch (chatError) {
+      setError(chatError instanceof Error ? chatError.message : 'Chat request failed.');
+      setMessages((current) => current.slice(0, -1));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <div className="page">
+      <main className="shell">
+        <section className="sidebar">
+          <h1>DilSe Chat</h1>
+          <p className="subtitle">Romantic Hinglish character chat (non-explicit)</p>
+
+          <label>
+            Provider
+            <select value={provider} onChange={(event) => setProvider(event.target.value as Provider)}>
+              <option value="gemini">Gemini</option>
+              <option value="claude">Claude</option>
+            </select>
+          </label>
+
+          <label>
+            Character
+            <select value={characterId} onChange={(event) => setCharacterId(event.target.value)}>
+              {characters.map((character) => (
+                <option key={character.id} value={character.id}>
+                  {character.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {selectedCharacter && (
+            <article className="character-card">
+              <h2>{selectedCharacter.name}</h2>
+              <p>{selectedCharacter.vibe}</p>
+              <p>{selectedCharacter.backstory}</p>
+            </article>
+          )}
+        </section>
+
+        <section className="chat-panel">
+          <div className="messages">
+            {messages.length === 0 ? (
+              <p className="empty-state">
+                Start with something like: <em>&quot;Aaj ka din kaafi hectic tha.&quot;</em>
+              </p>
+            ) : (
+              messages.map((message, index) => (
+                <div key={`${message.role}-${index}`} className={`message ${message.role}`}>
+                  <strong>{message.role === 'user' ? 'You' : selectedCharacter?.name ?? 'Character'}</strong>
+                  <pre>{message.content}</pre>
+                </div>
+              ))
+            )}
+          </div>
+
+          <form onSubmit={onSubmit} className="composer">
+            <input
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Type your message in Hinglish..."
+              disabled={loading || !characterId}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+            <button type="submit" disabled={loading || !characterId || !input.trim()}>
+              {loading ? 'Sending...' : 'Send'}
+            </button>
+          </form>
+          {error && <p className="error">{error}</p>}
+        </section>
       </main>
     </div>
   );

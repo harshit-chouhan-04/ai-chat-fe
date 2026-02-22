@@ -110,8 +110,6 @@ export default function Home() {
   const [provider, setProvider] = useState<Provider>("deepseek-v3-0324");
   const [characters, setCharacters] = useState<Character[]>([]);
   const [characterId, setCharacterId] = useState<string>("");
-  const [sceneDetails, setSceneDetails] = useState("");
-  const [structuredInput, setStructuredInput] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [followupChips, setFollowupChips] = useState<string[]>([]);
@@ -165,7 +163,6 @@ export default function Home() {
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const dialogue = input.trim();
-    const scene = sceneDetails.trim();
     if (!dialogue || !characterId || loading) {
       return;
     }
@@ -175,7 +172,7 @@ export default function Home() {
       {
         role: "user",
         content: dialogue,
-        scene: structuredInput ? scene : undefined,
+        scene: undefined,
       },
     ];
     const historyPayload = nextMessages.slice(0, -1).map((item) => ({
@@ -195,7 +192,7 @@ export default function Home() {
         provider,
         characterId,
         message: dialogue,
-        sceneDetails: structuredInput ? scene : "",
+        sceneDetails: "",
         history: historyPayload,
       });
 
@@ -360,29 +357,12 @@ export default function Home() {
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 placeholder={
-                  structuredInput
-                    ? "Dialogue line: tumse baat karke sukoon milta hai."
-                    : "Type your message in Hinglish..."
+                  "Type your message in Hinglish..."
                 }
                 disabled={loading || !characterId}
                 style={{ width: "100%" }}
               />
-              {structuredInput && (
-                <input
-                  value={sceneDetails}
-                  onChange={(event) => setSceneDetails(event.target.value)}
-                  placeholder="Action/scene line: balcony pe halki barish, soft music..."
-                  disabled={loading || !characterId}
-                />
-              )}
             </div>
-            <button
-              type="button"
-              className="toggle-button"
-              onClick={() => setStructuredInput((current) => !current)}
-            >
-              {structuredInput ? "Simple Input" : "Action + Dialogue"}
-            </button>
             <button type="submit" disabled={loading || !characterId || !input.trim()}>
               Send
             </button>

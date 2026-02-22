@@ -172,6 +172,32 @@ input {
   line-height: 1.4;
 }
 
+.assistant-content {
+  display: grid;
+  gap: 6px;
+}
+
+.scene-line {
+  margin: 0;
+  font-style: italic !important;
+  color: #b7b7bd;
+  line-height: 1.35;
+}
+
+.dialogue-line {
+  margin: 0;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+
+.message.user .scene-line {
+  color: #ffe0d2;
+}
+
+.message.assistant .scene-line {
+  color: #aeb0b8;
+}
+
 .followup-chips {
   display: flex;
   flex-wrap: wrap;
@@ -184,7 +210,7 @@ input {
 
 .composer {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr auto;
   gap: 10px;
   align-items: center;
 }

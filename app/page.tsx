@@ -317,6 +317,19 @@ export default function Home() {
                     </div>
                   );
                 })}
+                {loading && (
+                  <div className="message assistant typing-message" aria-live="polite">
+                    <strong>{selectedCharacter?.name ?? "Character"}</strong>
+                    <div className="typing-indicator-inline">
+                      <span className="typing-dots" aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      Typing...
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -370,11 +383,8 @@ export default function Home() {
             >
               {structuredInput ? "Simple Input" : "Action + Dialogue"}
             </button>
-            <button
-              type="submit"
-              disabled={loading || !characterId || !input.trim()}
-            >
-              {loading ? "Sending..." : "Send"}
+            <button type="submit" disabled={loading || !characterId || !input.trim()}>
+              Send
             </button>
           </form>
           {error && <p className="error">{error}</p>}

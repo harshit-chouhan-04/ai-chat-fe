@@ -29,7 +29,7 @@ type ChatApiResponse = {
 };
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001";
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://3.109.48.38";
 const CHAT_REQUEST_TIMEOUT_MS = 20_000;
 const CHAT_REQUEST_MAX_ATTEMPTS = 5;
 
@@ -315,7 +315,10 @@ export default function Home() {
                   );
                 })}
                 {loading && (
-                  <div className="message assistant typing-message" aria-live="polite">
+                  <div
+                    className="message assistant typing-message"
+                    aria-live="polite"
+                  >
                     <strong>{selectedCharacter?.name ?? "Character"}</strong>
                     <div className="typing-indicator-inline">
                       <span className="typing-dots" aria-hidden="true">
@@ -356,14 +359,15 @@ export default function Home() {
               <input
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
-                placeholder={
-                  "Type your message in Hinglish..."
-                }
+                placeholder={"Type your message in Hinglish..."}
                 disabled={loading || !characterId}
                 style={{ width: "100%" }}
               />
             </div>
-            <button type="submit" disabled={loading || !characterId || !input.trim()}>
+            <button
+              type="submit"
+              disabled={loading || !characterId || !input.trim()}
+            >
               Send
             </button>
           </form>

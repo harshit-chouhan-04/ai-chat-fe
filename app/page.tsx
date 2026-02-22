@@ -23,8 +23,15 @@ type ParsedAssistantMessage = {
   dialogue: string;
 };
 
+type ChatApiResponse = {
+  reply: string;
+  followups?: string[];
+};
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001";
+const CHAT_REQUEST_TIMEOUT_MS = 20_000;
+const CHAT_REQUEST_MAX_ATTEMPTS = 5;
 
 function parseAssistantMessage(content: string): ParsedAssistantMessage {
   const lines = content
@@ -42,6 +49,63 @@ function parseAssistantMessage(content: string): ParsedAssistantMessage {
   };
 }
 
+async function fetchChatWithRetry(body: Record<string, unknown>) {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= CHAT_REQUEST_MAX_ATTEMPTS; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(
+      () => controller.abort(),
+      CHAT_REQUEST_TIMEOUT_MS,
+    );
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+      return response;
+    } catch (error) {
+      clearTimeout(timeout);
+      lastError = error;
+
+      const isAbort =
+        error instanceof Error &&
+        (error.name === "AbortError" ||
+          error.message.toLowerCase().includes("aborted"));
+
+      if (attempt >= CHAT_REQUEST_MAX_ATTEMPTS) {
+        if (isAbort) {
+          throw new Error(
+            `Chat request timed out after ${CHAT_REQUEST_TIMEOUT_MS / 1000}s.`,
+          );
+        }
+        throw error;
+      }
+
+      console.warn("[ChatRetry]", {
+        attempt,
+        nextAttempt: attempt + 1,
+        reason: isAbort
+          ? "timeout"
+          : error instanceof Error
+            ? error.message
+            : "unknown",
+      });
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Chat request failed.");
+}
+
 export default function Home() {
   const [provider, setProvider] = useState<Provider>("deepseek-v3-0324");
   const [characters, setCharacters] = useState<Character[]>([]);
@@ -50,6 +114,7 @@ export default function Home() {
   const [structuredInput, setStructuredInput] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [followupChips, setFollowupChips] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const messagesRef = useRef<HTMLDivElement | null>(null);
@@ -80,21 +145,10 @@ export default function Home() {
     () => characters.find((item) => item.id === characterId),
     [characters, characterId],
   );
-  const followupChips = useMemo(() => {
-    const name = selectedCharacter?.name ?? "tum";
 
-    if (messages.length === 0) {
-      return [
-        "Aaj ka din kaafi hectic tha, thoda mood light karo na.",
-        `${name}, tumhari vibe aaj kaafi achhi lag rahi hai.`,
-      ];
-    }
-
-    return [
-      "Thoda aur bolo... tum kya feel kar rahe ho abhi?",
-      "Acha, ab scene ko thoda filmy bana do.",
-    ];
-  }, [messages.length, selectedCharacter?.name]);
+  useEffect(() => {
+    setFollowupChips([]);
+  }, [characterId]);
 
   useEffect(() => {
     const node = messagesRef.current;
@@ -137,18 +191,12 @@ export default function Home() {
     setError("");
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          provider,
-          characterId,
-          message: dialogue,
-          sceneDetails: structuredInput ? scene : "",
-          history: historyPayload,
-        }),
+      const response = await fetchChatWithRetry({
+        provider,
+        characterId,
+        message: dialogue,
+        sceneDetails: structuredInput ? scene : "",
+        history: historyPayload,
       });
 
       if (!response.ok) {
@@ -158,11 +206,18 @@ export default function Home() {
         throw new Error(body.message ?? "Chat request failed.");
       }
 
-      const data = (await response.json()) as { reply: string };
+      const data = (await response.json()) as ChatApiResponse;
       setMessages((current) => [
         ...current,
         { role: "assistant", content: data.reply },
       ]);
+      setFollowupChips(
+        Array.isArray(data.followups)
+          ? data.followups
+              .filter((item) => typeof item === "string")
+              .slice(0, 2)
+          : [],
+      );
     } catch (chatError) {
       setError(
         chatError instanceof Error ? chatError.message : "Chat request failed.",
@@ -266,20 +321,25 @@ export default function Home() {
             )}
           </div>
 
-          <div className="followup-chips" aria-label="Quick follow-up suggestions">
-            {followupChips.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                className="chip-button"
-                onClick={() => setInput(chip)}
-                disabled={loading || !characterId}
-                title={chip}
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
+          {followupChips.length > 0 && (
+            <div
+              className="followup-chips"
+              aria-label="Quick follow-up suggestions"
+            >
+              {followupChips.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  className="chip-button"
+                  onClick={() => setInput(chip)}
+                  disabled={loading || !characterId}
+                  title={chip}
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          )}
 
           <form onSubmit={onSubmit} className="composer">
             <div className="composer-main">

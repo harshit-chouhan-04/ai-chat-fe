@@ -20,8 +20,16 @@
 body {
   margin: 0;
   background:
-    radial-gradient(circle at top right, rgba(255, 138, 101, 0.25), transparent 35%),
-    radial-gradient(circle at bottom left, rgba(255, 211, 196, 0.15), transparent 25%),
+    radial-gradient(
+      circle at top right,
+      rgba(255, 138, 101, 0.25),
+      transparent 35%
+    ),
+    radial-gradient(
+      circle at bottom left,
+      rgba(255, 211, 196, 0.15),
+      transparent 25%
+    ),
     var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), "Segoe UI", sans-serif;
@@ -43,7 +51,11 @@ body {
 
 .sidebar,
 .chat-panel {
-  background: linear-gradient(180deg, rgba(35, 38, 45, 0.9), rgba(27, 29, 34, 0.95));
+  background: linear-gradient(
+    180deg,
+    rgba(35, 38, 45, 0.9),
+    rgba(27, 29, 34, 0.95)
+  );
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
   backdrop-filter: blur(8px);
@@ -117,8 +129,8 @@ input {
 }
 
 .messages {
-  height: 55vh;
-  min-height: 320px;
+  height: 65vh;
+  min-height: 65vh;
   max-height: 65vh;
   overflow-y: auto;
   padding-right: 6px;
